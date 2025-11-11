@@ -277,6 +277,27 @@ input:focus {
   background: rgba(209, 42, 76, 0.2);
 }
 
+.dropzone {
+  border: 2px dashed rgba(88, 97, 246, 0.35);
+  border-radius: 16px;
+  padding: 28px;
+  text-align: center;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.85);
+  transition: border-color 0.2s, background 0.2s;
+  font-weight: 600;
+  color: #384060;
+}
+
+.dropzone:hover {
+  border-color: rgba(88, 97, 246, 0.55);
+  background: rgba(237, 239, 255, 0.65);
+}
+
+.dropzone input {
+  display: none;
+}
+
 .list-panel {
   display: grid;
   gap: 16px;
@@ -408,6 +429,43 @@ input:focus {
 
 .toast-error {
   background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+}
+
+.ai-results {
+  display: grid;
+  gap: 20px;
+}
+
+.ai-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.ai-card {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 20px;
+  border: 1px solid rgba(206, 214, 249, 0.6);
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.ai-card.warning {
+  border-color: rgba(255, 191, 107, 0.6);
+  background: rgba(255, 248, 235, 0.9);
+}
+
+.ocr-text {
+  max-height: 260px;
+  overflow: auto;
+  background: rgba(19, 27, 56, 0.9);
+  color: #f8fafc;
+  padding: 16px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid rgba(83, 93, 174, 0.4);
 }
 
 @media (max-width: 960px) {

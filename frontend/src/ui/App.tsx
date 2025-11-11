@@ -6,7 +6,7 @@ const API = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 const TOKEN_KEY = 'erp-smes-token'
 const EMAIL_KEY = 'erp-smes-email'
 
-type PageKey = 'dashboard' | 'products' | 'customers' | 'suppliers' | 'accounts'
+type PageKey = 'dashboard' | 'products' | 'customers' | 'suppliers' | 'accounts' | 'ai'
 type HeadersMap = Record<string, string>
 type ToastTone = 'success' | 'error'
 type Toast = { message: string; tone: ToastTone }
@@ -17,6 +17,7 @@ const NAVIGATION: Array<{ key: PageKey; label: string; caption: string }> = [
   { key: 'customers', label: 'Clientes', caption: 'CRM liviano' },
   { key: 'suppliers', label: 'Proveedores', caption: 'Compras y logística' },
   { key: 'accounts', label: 'Contabilidad', caption: 'Plan de cuentas' },
+  { key: 'ai', label: 'IA Assist', caption: 'OCR y automatizaciones' },
 ]
 
 const SAMPLE_ACCOUNT_CSV = encodeURIComponent(
@@ -153,6 +154,7 @@ export default function App() {
               {page === 'customers' && <Customers API={API} headers={headers} onNotify={notify} />}
               {page === 'suppliers' && <Suppliers API={API} headers={headers} onNotify={notify} />}
               {page === 'accounts' && <Accounts API={API} headers={headers} onNotify={notify} />}
+              {page === 'ai' && <AIWorkspace API={API} headers={headers} onNotify={notify} />}
             </section>
           </div>
         )}
@@ -165,6 +167,164 @@ export default function App() {
 
       {toast && <div className={`toast toast-${toast.tone}`}>{toast.message}</div>}
     </div>
+  )
+}
+
+type OCRItem = {
+  description?: string | null
+  quantity?: number | null
+  unit_price?: number | null
+  total?: number | null
+}
+
+type OCRStructured = {
+  supplier_name?: string | null
+  tax_id?: string | null
+  invoice_number?: string | null
+  issue_date?: string | null
+  due_date?: string | null
+  currency?: string | null
+  subtotal?: number | null
+  tax?: number | null
+  total?: number | null
+  items?: OCRItem[]
+  raw_fields?: Record<string, string>
+}
+
+type OCRResponse = {
+  text: string
+  structured: OCRStructured
+  warnings: string[]
+}
+
+function AIWorkspace({ API, headers, onNotify }: { API: string; headers?: HeadersMap; onNotify: (tone: ToastTone, message: string) => void }) {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [result, setResult] = useState<OCRResponse | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const handleUpload = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!headers || !selectedFile) {
+      onNotify('error', 'Selecciona un PDF o imagen de factura para procesar.')
+      return
+    }
+    try {
+      setLoading(true)
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+      const response = await axios.post<OCRResponse>(`${API}/ai/ocr/invoices`, formData, {
+        headers: {
+          ...headers,
+          'Content-Type': 'multipart/form-data',
+        },
+      })
+      setResult(response.data)
+      onNotify('success', 'Factura analizada con éxito')
+    } catch (error) {
+      onNotify('error', extractErrorMessage(error, 'No se pudo procesar el documento'))
+      setResult(null)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <section className="card">
+      <header className="card-header">
+        <div>
+          <h2 className="card-title">Asistente OCR de Facturas</h2>
+          <p className="card-subtitle">Carga facturas en PDF/JPG y deja que la IA extraiga proveedor, totales e ítems.</p>
+        </div>
+      </header>
+      <div className="card-body">
+        <form className="form-grid" onSubmit={handleUpload}>
+          <label className="dropzone">
+            <input
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg"
+              onChange={(event) => setSelectedFile(event.target.files?.[0] ?? null)}
+            />
+            <span>{selectedFile ? selectedFile.name : 'Arrastra o selecciona un PDF / imagen de factura'}</span>
+          </label>
+          <div className="action-group">
+            <button className="btn btn-primary" type="submit" disabled={loading}>
+              {loading ? 'Analizando…' : 'Ejecutar OCR'}
+            </button>
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={() => {
+                setSelectedFile(null)
+                setResult(null)
+              }}
+            >
+              Limpiar
+            </button>
+          </div>
+        </form>
+        {result && (
+          <div className="ai-results">
+            <div className="ai-grid">
+              <div className="ai-card">
+                <h3>Datos principales</h3>
+                <ul className="list">
+                  <li><strong>Proveedor:</strong> {result.structured.supplier_name || '—'}</li>
+                  <li><strong>RUT:</strong> {result.structured.tax_id || '—'}</li>
+                  <li><strong>N° factura:</strong> {result.structured.invoice_number || '—'}</li>
+                  <li><strong>Fecha emisión:</strong> {result.structured.issue_date || '—'}</li>
+                  <li><strong>Fecha vencimiento:</strong> {result.structured.due_date || '—'}</li>
+                  <li><strong>Moneda:</strong> {result.structured.currency || '—'}</li>
+                  <li><strong>Subtotal:</strong> {result.structured.subtotal ? `$${result.structured.subtotal}` : '—'}</li>
+                  <li><strong>Impuestos:</strong> {result.structured.tax ? `$${result.structured.tax}` : '—'}</li>
+                  <li><strong>Total:</strong> {result.structured.total ? `$${result.structured.total}` : '—'}</li>
+                </ul>
+              </div>
+              <div className="ai-card">
+                <h3>Ítems detectados</h3>
+                {result.structured.items && result.structured.items.length > 0 ? (
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Descripción</th>
+                        <th className="text-right">Cantidad</th>
+                        <th className="text-right">Precio</th>
+                        <th className="text-right">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {result.structured.items.map((item, index) => (
+                        <tr key={index}>
+                          <td>{item.description || '—'}</td>
+                          <td className="text-right">{item.quantity ?? '—'}</td>
+                          <td className="text-right">{item.unit_price ?? '—'}</td>
+                          <td className="text-right">{item.total ?? '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
+                  <div className="empty-state">No se identificaron ítems individualizados.</div>
+                )}
+              </div>
+            </div>
+            <div className="ai-card">
+              <h3>Texto extraído</h3>
+              <pre className="ocr-text">{result.text}</pre>
+            </div>
+            {result.warnings.length > 0 && (
+              <div className="ai-card warning">
+                <h3>Observaciones</h3>
+                <ul>
+                  {result.warnings.map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
   )
 }
 
