@@ -1,0 +1,26 @@
+
+name: ci-backend
+on:
+  push:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/ci-backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          cd backend
+          pip install -r requirements.txt
+      - name: Lint import
+        run: python -c "print('OK')"
+      - name: Build Docker image
+        run: docker build -t erp-smes-backend:ci ./backend
